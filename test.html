@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тестовая страница: превью стрима в левой панели Twitch</title>
+<style>
+  :root {
+    --bg: #0e0e10;
+    --panel: #18181b;
+    --panel-2: #1f1f23;
+    --border: #2f2f35;
+    --text: #efeff1;
+    --muted: #adadb8;
+    --accent: #9147ff;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  /* -------------------------------------------------------------------------
+     Имитация страницы Twitch
+     ------------------------------------------------------------------------- */
+  .topbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 50px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 20;
+  }
+
+  .topbar__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px rgba(145, 71, 255, .8);
+  }
+
+  /* Свёрнутая левая панель — как на Twitch. */
+  #side-nav {
+    position: fixed;
+    left: 0;
+    top: 50px;
+    width: 46px;
+    height: calc(100vh - 50px);
+    background: var(--panel);
+    z-index: 10;
+  }
+
+  .side-nav-card {
+    position: absolute;
+    left: 2px;
+    width: 42px;
+    height: 38px;
+    border-radius: 50%;
+    text-decoration: none;
+    color: #fff;
+    outline: none;
+  }
+
+  #ch-top { top: 20px; }
+  #ch-group { top: 170px; }
+  #ch-bottom { top: auto; bottom: 96px; }
+
+  .side-nav-card__inner {
+    width: 42px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    background: linear-gradient(135deg, #7a3cff, #4b2b8a);
+    border: 2px solid transparent;
+    transition: border-color .15s, transform .15s;
+  }
+
+  .side-nav-card__inner--group {
+    background: linear-gradient(135deg, #00a3a3, #1b4d5c);
+  }
+
+  .side-nav-card:hover .side-nav-card__inner,
+  .side-nav-card:focus-visible .side-nav-card__inner {
+    border-color: #bf94ff;
+    transform: scale(1.06);
+  }
+
+  /* Основное содержимое страницы. */
+  .page {
+    position: fixed;
+    inset: 50px 0 0 46px;
+    padding: 36px 40px 48px;
+    overflow-y: auto;
+    background:
+      radial-gradient(1200px 500px at 80% -10%, rgba(145, 71, 255, .18), transparent 60%),
+      var(--bg);
+  }
+
+  .page h1 {
+    margin: 0 0 8px;
+    font-size: clamp(22px, 3vw, 30px);
+    letter-spacing: -.01em;
+  }
+
+  .lead {
+    margin: 0 0 28px;
+    max-width: 760px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    max-width: 1040px;
+  }
+
+  .card {
+    padding: 18px 18px 16px;
+    background: rgba(31, 31, 35, .85);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .card__num {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    background: linear-gradient(135deg, #7a3cff, #4b2b8a);
+  }
+
+  .card__num--group {
+    background: linear-gradient(135deg, #00a3a3, #1b4d5c);
+  }
+
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+
+  .card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .note {
+    max-width: 1040px;
+    margin-top: 22px;
+    padding: 12px 14px;
+    border: 1px solid rgba(145, 71, 255, .3);
+    border-radius: 8px;
+    background: rgba(145, 71, 255, .1);
+    color: #d9c9ff;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* -------------------------------------------------------------------------
+     Имитация родных подсказок Twitch
+     ------------------------------------------------------------------------- */
+  .channel-tooltip { display: none; }
+
+  .tip-popper {
+    position: fixed;
+    left: 46px;
+    width: 284px;
+    padding-left: 8px; /* прозрачный отступ popper-обёртки Twitch под стрелку */
+    z-index: 500;
+    pointer-events: none;
+  }
+
+  .tip-visual {
+    width: 276px;
+    padding: 4px;
+    background: #323239;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1.25;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+  }
+
+  .tip-body { padding: 0 4px; }
+
+  .tip-body p { margin: 0 0 6px; }
+  .tip-body p:last-child { margin-bottom: 0; }
+
+  .tip-body .muted {
+    color: #adadb8;
+    font-size: 13px;
+  }
+
+  .guest-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 5px 0 !important;
+  }
+
+  .guest-ava {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #7a3cff, #00a3a3);
+  }
+
+  .guest-name { color: var(--text); }
+
+  .guest-count {
+    margin-left: auto;
+    color: #adadb8;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* -------------------------------------------------------------------------
+     Заглушка вместо настоящего превью: тестовые каналы вымышленные,
+     поэтому картинка со стрим-сервера Twitch не загружается.
+     ------------------------------------------------------------------------- */
+  body > div[aria-hidden="true"] {
+    background: linear-gradient(135deg, #2a1e46 0%, #18181b 70%) !important;
+    border-color: #3b2d63 !important;
+  }
+
+  body > div[aria-hidden="true"] img { display: none !important; }
+
+  body > div[aria-hidden="true"]::after {
+    content: "Превью стрима (заглушка)";
+    position: absolute;
+    inset: 0;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #c9b8ff;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: .2px;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar__dot"></span>
+    Twitch · тестовая страница превью
+  </header>
+
+  <nav id="side-nav" aria-label="Левая панель">
+    <div role="group" aria-label="Активные каналы" style="height: 100%">
+      <a class="side-nav-card side-nav-card__link" id="ch-top" href="/test-stream-1" aria-label="Вариант 1: обычный стрим">
+        <div class="side-nav-card__inner">1</div>
+      </a>
+      <a class="side-nav-card side-nav-card__link" id="ch-group" href="/test-stream-2" aria-label="Вариант 2: групповой стрим">
+        <div class="side-nav-card__inner side-nav-card__inner--group">2</div>
+      </a>
+      <a class="side-nav-card side-nav-card__link" id="ch-bottom" href="/test-stream-3" aria-label="Вариант 3: обычный стрим у нижнего края">
+        <div class="side-nav-card__inner">3</div>
+      </a>
+    </div>
+  </nav>
+
+  <main class="page">
+    <h1>Тестовая страница превью</h1>
+    <p class="lead">
+      Наведите курсор на каналы <b>1</b>, <b>2</b> и <b>3</b> в левой панели, чтобы проверить
+      три варианта размещения превью стрима. Страница подключает актуальный
+      <code>twitch-sidebar-preview.user.js</code> из этого репозитория.
+    </p>
+
+    <section class="cards">
+      <article class="card">
+        <div class="card__num">1</div>
+        <h2>Обычный стрим</h2>
+        <p>Превью показывается <b>снизу под подсказкой</b> и выравнивается по её левому краю.</p>
+      </article>
+
+      <article class="card">
+        <div class="card__num card__num--group">2</div>
+        <h2>Групповой стрим</h2>
+        <p>Превью показывается <b>справа от высокой подсказки</b> со списком участников. Если справа не хватает места, оно уйдёт вниз или вверх.</p>
+      </article>
+
+      <article class="card">
+        <div class="card__num">3</div>
+        <h2>Обычный стрим у нижнего края</h2>
+        <p>Снизу места нет, поэтому превью показывается <b>сверху над подсказкой</b>.</p>
+      </article>
+    </section>
+
+    <p class="note">
+      Картинка превью заменена заглушкой: тестовые каналы вымышленные, и настоящие превью
+      для них не загружаются. Для варианта 2 нужно достаточно широкое окно (примерно от 710 px),
+      иначе превью автоматически выбирает другое положение.
+    </p>
+  </main>
+
+  <!-- Подсказка для варианта 1: обычный стрим. -->
+  <div role="dialog" id="tip-normal" class="channel-tooltip">
+    <div class="tip-popper" data-popper-placement="right-start" style="top: 70px">
+      <div class="tip-visual">
+        <div class="tip-body online-side-nav-channel-tooltip__body">
+          <p><b>Тестовый стрим 1</b> · Тестовая категория</p>
+          <p>Заголовок тестовой трансляции для проверки обычной подсказки.</p>
+          <p class="muted">🔴 Прямая трансляция | 1 234 зрителя</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Подсказка для варианта 2: групповой стрим. -->
+  <div role="dialog" id="tip-group" class="channel-tooltip">
+    <div class="tip-popper" data-popper-placement="right-start" style="top: 220px">
+      <div class="tip-visual">
+        <div class="tip-body side-nav-guest-star-tooltip__body">
+          <p><b>Тестовый стрим 2</b> · Тестовая категория</p>
+          <p>Заголовок тестовой групповой трансляции.</p>
+          <p class="muted">🔴 В эфире | 3 456 зрителей</p>
+          <p class="guest-row">
+            <span class="guest-ava"></span>
+            <span class="guest-name">Участник 1</span>
+            <span class="guest-count">🔴 1 111</span>
+          </p>
+          <p>В прямом эфире вместе с:</p>
+          <p class="guest-row">
+            <span class="guest-ava"></span>
+            <span class="guest-name">Участник 2</span>
+            <span class="guest-count">🔴 2 222</span>
+          </p>
+          <p class="guest-row">
+            <span class="guest-ava"></span>
+            <span class="guest-name">Участник 3</span>
+            <span class="guest-count">🔴 333</span>
+          </p>
+          <p class="guest-row">
+            <span class="guest-ava"></span>
+            <span class="guest-name">Участник 4</span>
+            <span class="guest-count">🔴 444</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Подсказка для варианта 3: обычный стрим у нижнего края. -->
+  <div role="dialog" id="tip-bottom" class="channel-tooltip">
+    <div class="tip-popper" data-popper-placement="right-start" style="top: 520px">
+      <div class="tip-visual">
+        <div class="tip-body online-side-nav-channel-tooltip__body">
+          <p><b>Тестовый стрим 3</b> · Тестовая категория</p>
+          <p>Заголовок тестовой трансляции у нижнего края экрана.</p>
+          <p class="muted">🔴 Прямая трансляция | 987 зрителей</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var variants = [
+        { link: 'ch-top', tip: 'tip-normal' },
+        { link: 'ch-group', tip: 'tip-group' },
+        { link: 'ch-bottom', tip: 'tip-bottom' }
+      ];
+
+      function hideAll() {
+        document.querySelectorAll('.channel-tooltip').forEach(function (el) {
+          el.style.display = 'none';
+        });
+      }
+
+      variants.forEach(function (v) {
+        var link = document.getElementById(v.link);
+        var tip = document.getElementById(v.tip);
+        var popper = tip.querySelector('[data-popper-placement]');
+
+        function show() {
+          hideAll();
+          // Подсказка появляется на уровне канала, как у Twitch.
+          popper.style.top = link.getBoundingClientRect().top + 'px';
+          tip.style.display = 'block';
+        }
+
+        link.addEventListener('mouseenter', show);
+        link.addEventListener('focus', show);
+        link.addEventListener('mouseleave', hideAll);
+        link.addEventListener('blur', hideAll);
+        link.addEventListener('click', function (e) { e.preventDefault(); });
+      });
+    })();
+  </script>
+
+  <!-- Актуальный скрипт из репозитория. -->
+  <script src="twitch-sidebar-preview.user.js"></script>
+</body>
+</html>
